@@ -4,18 +4,42 @@
 <div class="nav-item px-3">
     <NavLink class="nav-link" href="statistics">Market statistics</NavLink>
 </div>
-<div class="nav-item px-3">
-    <NavLink class="nav-link" href="listings/new">Sell something</NavLink>
-</div>
-<div class="nav-item px-3">
-    <NavLink class="nav-link" href="my/listings">My listings</NavLink>
-</div>
-<div class="nav-item px-3">
-    <NavLink class="nav-link" href="my/offers">My offers</NavLink>
-</div>
-<div class="nav-item px-3">
-    <NavLink class="nav-link" href="favorites">Favourites</NavLink>
-</div>
-<div class="nav-item px-3">
-    <NavLink class="nav-link" href="admin/categories">Categories (admin)</NavLink>
-</div>
+
+<AuthorizeView>
+    <Authorized>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="listings/new">Sell something</NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="my/listings">My listings</NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="my/offers">My offers</NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="favorites">Favourites</NavLink>
+        </div>
+
+        <AuthorizeView Roles="Admin" Context="adminContext">
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="admin/categories">Categories (admin)</NavLink>
+            </div>
+        </AuthorizeView>
+
+        <div class="nav-item px-3 mt-3">
+            <span class="nav-link text-white-50 small">Logged in as @context.User.Identity?.Name</span>
+            <form action="account/logout" method="post">
+                <AntiforgeryToken />
+                <button type="submit" class="nav-link btn btn-link text-start w-100">Log out</button>
+            </form>
+        </div>
+    </Authorized>
+    <NotAuthorized>
+        <div class="nav-item px-3 mt-3">
+            <NavLink class="nav-link" href="account/login">Log in</NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="account/register">Register</NavLink>
+        </div>
+    </NotAuthorized>
+</AuthorizeView>

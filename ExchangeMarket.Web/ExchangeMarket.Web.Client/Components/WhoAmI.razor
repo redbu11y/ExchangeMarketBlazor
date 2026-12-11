@@ -1,0 +1,40 @@
+﻿@using System.Security.Claims
+@inject IMarketApi Api
+
+<div class="card mb-3">
+    <div class="card-body">
+        <h5 class="card-title">
+            Rendered by: @RendererInfo.Name
+            <small class="text-muted">(@(RendererInfo.IsInteractive ? "interactive" : "static"))</small>
+        </h5>
+        <AuthorizeView>
+            <Authorized>
+                <p class="mb-1">
+                    Logged in as <strong>@context.User.Identity?.Name </strong> ·
+                    roles: @string.Join(", ", context.User.FindAll(ClaimTypes.Role).Select(c => c.Value))
+                </p>
+            </Authorized>
+            <NotAuthorized>
+                <p class="mb-1">Not logged in. </p>
+            </NotAuthorized>
+        </AuthorizeView>
+
+        @if (me is not null)
+        {
+            <p class="mb-0 text-success">API call /api/auth/me → @me.Email </p>
+        }
+        <ErrorAlert Error="error" />
+    </div>
+</div>
+
+@code {
+    private UserDto? me;
+    private ApiError? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await Api.GetMeAsync();
+        me = result.Value;
+        error = result.Error;
+    }
+}

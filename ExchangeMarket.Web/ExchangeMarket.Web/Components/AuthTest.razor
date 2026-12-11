@@ -1,0 +1,9 @@
+﻿@page "/auth-test"
+
+<PageTitle>Auth test</PageTitle>
+
+<h1 class="h3 mb-3">Auth across render modes</h1>
+
+<WhoAmI />
+<WhoAmI @rendermode="InteractiveServer" />
+<WhoAmI @rendermode="InteractiveWebAssembly" />

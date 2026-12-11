@@ -1,0 +1,62 @@
+﻿@page "/account/login"
+@using ExchangeMarket.Web.Auth
+@inject AccountService Account
+@inject NavigationManager Nav
+
+<PageTitle>Log in · ExchangeMarket</PageTitle>
+
+<div class="row justify-content-center">
+    <div class="col-md-6 col-lg-4">
+        <h1 class="h3 mb-3">Log in </h1>
+
+        @foreach (var e in errors)
+        {
+            <div class="alert alert-danger">@e</div>
+        }
+
+        <EditForm Model="Input" method="post" OnValidSubmit="LoginCoreAsync" FormName="login">
+            <DataAnnotationsValidator />
+
+            <div class="mb-3">
+                <label for="email" class="form-label">Email</label>
+                <InputText id="email" @bind-Value="Input!.Email" class="form-control" autocomplete="username" />
+                <ValidationMessage For="() => Input!.Email" />
+            </div>
+
+            <div class="mb-3">
+                <label for="password" class="form-label">Password</label>
+                <InputText id="password" type="password" @bind-Value="Input!.Password" class="form-control" autocomplete="current-password" />
+                <ValidationMessage For="() => Input!.Password" />
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100">Log in</button>
+        </EditForm>
+
+        <p class="mt-3 text-center" >
+            No account? <a href="account/register">Register</a>
+        </p>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+    [SupplyParameterFromForm] private LoginModel? Input { get; set; }
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+    
+    private string[] errors = [];
+
+    protected override void OnInitialized() => Input ??= new();
+    //protected override void OnInitialized() => Input ??= new();
+    
+    
+    private async Task LoginCoreAsync()
+    {
+        errors = await Account.LoginCoreAsync(HttpContext, Input!.Email, Input.Password);
+        if (errors.Length == 0)
+            Nav.NavigateTo(SafeReturnUrl, forceLoad: true);
+    }
+
+    // Only redirect within this site
+    private string SafeReturnUrl =>
+        ReturnUrl is { } url && url.StartsWith('/') && !url.StartsWith("//") ? url : "/";
+}

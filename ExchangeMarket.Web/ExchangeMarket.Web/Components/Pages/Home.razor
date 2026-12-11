@@ -1,7 +1,42 @@
 ﻿@page "/"
+@attribute [StreamRendering]
+@inject IMarketApi Api
 
-<PageTitle>Home</PageTitle>
+<PageTitle>ExchangeMarket</PageTitle>
 
-<h1>Hello, world!</h1>
+<h1>ExchangeMarket</h1>
 
-Welcome to your new app.
+<ErrorAlert Error="error" />
+
+@if (loading)
+{
+    <p>Loading listings…</p>
+}
+else if (categories is not null && listings is not null)
+{
+    <p>@categories.Count categories · @listings.Count active listings</p>
+    <ul>
+        @foreach (var l in listings.Take(5))
+        {
+            <li>@l.Title – @l.Price NOK (@l.Condition, @l.CategoryName)</li>
+        }
+    </ul>
+}
+
+@code {
+    private bool loading = true;
+    private List<CategoryDto>? categories;
+    private List<ListingSummaryDto>? listings;
+    private ApiError? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var categoryResult = await Api.GetCategoriesAsync();
+        var listingResult = await Api.SearchListingsAsync(new ListingQueryDto());
+
+        categories = categoryResult.Value;
+        listings = listingResult.Value;
+        error = categoryResult.Error ?? listingResult.Error;
+        loading = false;
+    }
+}

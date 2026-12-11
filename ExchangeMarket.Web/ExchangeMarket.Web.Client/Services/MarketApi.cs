@@ -1,4 +1,5 @@
 ﻿using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -6,7 +7,7 @@ using ExchangeMarket.Web.Client.Models;
 
 namespace ExchangeMarket.Web.Client.Services;
 
-public class MarketApi (HttpClient http): IMarketApi
+public class MarketApi (HttpClient http, IApiTokenProvider tokens) : IMarketApi
 {
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -16,6 +17,9 @@ public class MarketApi (HttpClient http): IMarketApi
     //Categories
     public Task<ApiResult<List<CategoryDto>>> GetCategoriesAsync() =>
         SendAsync<List<CategoryDto>>(new (HttpMethod.Get, "api/categories"));
+    
+    public Task<ApiResult<UserDto>> GetMeAsync() =>
+        SendAsync<UserDto>(new(HttpMethod.Get, "api/auth/me"));
     
     //Listing
     public Task<ApiResult<List<ListingSummaryDto>>> SearchListingsAsync(ListingQueryDto query) =>
@@ -28,6 +32,10 @@ public class MarketApi (HttpClient http): IMarketApi
     {
         try
         {
+            var token = await tokens.GetTokenAsync();
+            if (token is not null)
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            
             using var response = await http.SendAsync(request);
 
             if (!response.IsSuccessStatusCode)
