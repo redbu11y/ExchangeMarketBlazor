@@ -10,8 +10,11 @@ builder.Services.AddAuthenticationStateDeserialization();
 //WASM
 builder.Services.AddScoped<IApiTokenProvider, NoApiTokenProvider>();
 
-builder.Services.AddScoped<IMarketApi>(sp => new MarketApi(
-    new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress + "bff/") },
-    sp.GetRequiredService<IApiTokenProvider>()));
+builder.Services.AddScoped<IMarketApi>(sp =>
+{
+    var http = new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress + "bff/") };
+    http.DefaultRequestHeaders.Add("X-BFF", "1");   // required by the proxy for POST/PUT/DELETE
+    return new MarketApi(http, sp.GetRequiredService<IApiTokenProvider>());
+});
 
 await builder.Build().RunAsync();

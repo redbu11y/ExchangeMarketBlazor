@@ -38,6 +38,7 @@ var apiBaseUrl = new Uri(builder.Configuration["Api:BaseUrl"]
 builder.Services.AddScoped<IApiTokenProvider, ServerApiTokenProvider>();
 builder.Services.AddHttpClient<IMarketApi, MarketApi>(c => c.BaseAddress = apiBaseUrl);
 builder.Services.AddHttpClient<AccountService>(c => c.BaseAddress = apiBaseUrl);
+builder.Services.AddHttpClient(BffProxy.ClientName, c => c.BaseAddress = apiBaseUrl);
 
 var app = builder.Build();
 
@@ -57,8 +58,9 @@ app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages:
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
-
 app.UseAntiforgery();
+
+app.MapBffProxy();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
