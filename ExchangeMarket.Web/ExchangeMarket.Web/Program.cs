@@ -1,4 +1,5 @@
 using ExchangeMarket.Web.Components;
+using ExchangeMarket.Web.Client.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -6,6 +7,12 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents()
     .AddInteractiveWebAssemblyComponents();
+
+
+builder.Services.AddHttpContextAccessor<IMarketApi, MarketApi>(client => 
+    client.BaseAdress = new Uri(builder.Configuration["Api:BaseUrl"] ?? 
+                                throw new InvalidOperationException("Api:BaseUrl is missing from Settings")));
+
 
 var app = builder.Build();
 
