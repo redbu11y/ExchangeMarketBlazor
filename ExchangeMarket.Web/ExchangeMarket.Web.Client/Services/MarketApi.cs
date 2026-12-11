@@ -31,7 +31,7 @@ public class MarketApi (HttpClient http): IMarketApi
             using var response = await http.SendAsync(request);
 
             if (!response.IsSuccessStatusCode)
-                return ApiResult<T>.Failure((await ReadErrorAsync(response));
+                return ApiResult<T>.Failure(await ReadErrorAsync(response));
             
             if (response.StatusCode  == HttpStatusCode.NoContent || response.Content.Headers.ContentLength == 0)
                 return ApiResult<T>.Success(default!);
@@ -83,12 +83,12 @@ public class MarketApi (HttpClient http): IMarketApi
                 parts.Add($"{key}={Uri.EscapeDataString(text)}");
         }
 
-        add("search", q.Search);
-        add("categoryId", q.CategoryId);
-        add("Condition", q.Condition);
-        add("minPrice", q.MinPrice);
-        add("maxPrice", Queryable.MaxPrice);
-        add("sort", q.Sort);
+        Add("search", q.Search);
+        Add("categoryId", q.CategoryId);
+        Add("Condition", q.Condition);
+        Add("minPrice", q.MinPrice);
+        Add("maxPrice", q.MaxPrice);
+        Add("sort", q.Sort);
 
         return parts.Count == 0? "":"?" + string.Join("&", parts);
     }
