@@ -1,0 +1,42 @@
+﻿@inject IMarketApi Api
+
+<AuthorizeView>
+    <Authorized>
+        <button type="button" class="btn btn-sm @(isFavorite ? "btn-warning" : "btn-outline-warning") text-nowrap"
+                @onclick="ToggleAsync" disabled="@busy" aria-pressed="@isFavorite">
+            @(isFavorite ? "★ Saved" : "☆ Save")
+        </button>
+        @if (error is not null)
+        {
+            <div class="small text-danger mt-1">@error.Message</div>
+        }
+    </Authorized>
+</AuthorizeView>
+
+@code {
+    [Parameter, EditorRequired] public int ListingId { get; set; }
+    [Parameter] public bool IsFavorite { get; set; }
+
+    private bool isFavorite;
+    private bool busy;
+    private ApiError? error;
+    
+    protected override void OnInitialized() => isFavorite = IsFavorite;
+
+    private async Task ToggleAsync()
+    {
+        busy = true;
+        error = null;
+
+        var result = isFavorite
+            ? await Api.RemoveFavoriteAsync(ListingId)
+            : await Api.AddFavoriteAsync(ListingId);
+
+        if (result.IsSuccess || result.Error?.Status == 409)   // 409 = already saved
+            isFavorite = !isFavorite || result.Error?.Status == 409;
+        else
+            error = result.Error;
+
+        busy = false;
+    }
+}

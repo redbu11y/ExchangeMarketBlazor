@@ -88,7 +88,7 @@ public class AccountService(HttpClient http)
             new(ClaimTypes.Email, me.Email),
             new(AuthClaims.AccessToken, token.AccessToken)
         };
-        claims.AddRange(me.Roles.Select(role => new Claim(ClaimTypes.Role, role)));
+        claims.AddRange((me.Roles ?? []).Select(role => new Claim(ClaimTypes.Role, role)));
         
         var principal  = new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
 

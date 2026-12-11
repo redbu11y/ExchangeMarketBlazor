@@ -1,0 +1,137 @@
+﻿@page "/listings/{Id:int}"
+@attribute [StreamRendering]
+@inject IMarketApi Api
+
+<PageTitle>@(listing?.Title ?? "Listing") · ExchangeMarket</PageTitle>
+
+@if (loading)
+{
+    <p class="text-muted">Loading listing</p>
+}
+else if (listing is null)
+{
+    <ErrorAlert Error="error" />
+    <a href="/">← Back to listings</a>
+}
+else
+{
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="/">Listings</a></li>
+            <li class="breadcrumb-item"><a href="/?categoryId=@listing.CategoryId">@listing.CategoryName</a></li>
+            <li class="breadcrumb-item active" aria-current="page">@listing.Title</li>
+        </ol>
+    </nav>
+
+    <div class="row g-4">
+        <div class="col-lg-7">
+            @if (string.IsNullOrWhiteSpace(listing.ImageUrl))
+            {
+                <div class="listing-hero listing-thumb-empty rounded">No image</div>
+            }
+            else
+            {
+                
+                <img src="@listing.ImageUrl" alt="@listing.Title" class="listing-hero rounded w-100" />
+            }
+
+            <h2 class="h5 mt-4">Description</h2>
+            <p style="white-space: pre-line">@(string.IsNullOrWhiteSpace(listing.Description) ? "No description." : listing.Description)</p>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <h1 class="h3 mb-1">@listing.Title</h1>
+                @if (listing.Status == ListingStatus.Active)
+                {
+                    <FavoriteButton ListingId="listing.Id" IsFavorite="isFavorite" @rendermode="InteractiveServer" />
+                }
+            </div>
+
+            <div class="display-6 fw-bold mb-2">@Display.Kr(listing.Price)</div>
+
+            <div class="mb-3">
+                <span class="badge text-bg-light border">@listing.Condition.ToText()</span>
+                <span class="badge text-bg-light border">@listing.CategoryName</span>
+                @if (listing.Status != ListingStatus.Active)
+                {
+                    <span class="badge text-bg-secondary">@listing.Status.ToText()</span>
+                }
+            </div>
+
+            <p class="small text-muted mb-3">
+                Sold by <strong>@listing.SellerName</strong> · listed @Display.Date(listing.CreatedDate)
+                · @listing.OfferCount @(listing.OfferCount == 1 ? "offer" : "offers")
+            </p>
+
+            @switch (listing.Status)
+            {
+                case ListingStatus.Active:
+                    <PriceInsight Assessment="@listing.PriceAssessment" SuggestedPrice="listing.SuggestedPrice" />
+                    <OfferForm ListingId="listing.Id" SellerId="@listing.SellerId" Price="listing.Price"
+                               @rendermode="InteractiveServer" />
+                    break;
+
+                case ListingStatus.Sold:
+                    <div class="alert alert-secondary">
+                        Sold for <strong>@Display.Kr(listing.SoldPrice ?? listing.Price)</strong>
+                        @if (listing.SoldDate is not null) { <span> on @Display.Date(listing.SoldDate.Value)</span> }.
+                    </div>
+                    break;
+
+                default:
+                    <div class="alert alert-secondary">This listing has been removed by the seller.</div>
+                    break;
+            }
+
+            @if (history is { Changes.Count: > 0 })
+            {
+                <h2 class="h6 mt-4">Price history</h2>
+                <ul class="list-unstyled small mb-0">
+                    <li class="text-muted">Originally @Display.Kr(history.OriginalPrice)</li>
+                    @foreach (var change in history.Changes)
+                    {
+                        <li>
+                            @Display.Date(change.ChangedDate):
+                            @Display.Kr(change.OldPrice) → <strong>@Display.Kr(change.NewPrice)</strong>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get;set; }
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private bool loading = true;
+    private ListingDetailDto? listing;
+    private PriceHistoryDto? history;
+    private bool isFavorite;
+    private ApiError? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var listingTask = Api.GetListingAsync(Id);
+        var historyTask = Api.GetPriceHistoryAsync(Id);
+
+        var listingResult = await listingTask;
+        listing = listingResult.Value;
+        error = listingResult.Error;
+        history = (await historyTask).Value;
+
+        //you must be logged in to use favorites
+        var user = (await AuthState).User;
+        if ( listing is not null && user.Identity?.IsAuthenticated == true )
+        {
+            var favorites = (await Api.GetFavoritesAsync()).Value ?? [];
+            isFavorite = favorites.Any(f => f.Id == listing.Id);
+        }
+
+        loading = false;
+        
+        
+    }
+}

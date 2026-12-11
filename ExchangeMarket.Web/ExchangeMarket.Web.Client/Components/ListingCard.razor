@@ -1,0 +1,23 @@
+﻿<a href="listings/@Listing.Id" class="card h-100 text-decoration-none text-reset listing-card">
+    @if (string.IsNullOrWhiteSpace(Listing.ImageUrl))
+    {
+        <div class="listing-thumb listing-thumb-empty">No image</div>
+    }
+    else
+    {
+        <img src="@Listing.ImageUrl" alt="@Listing.Title" class="card-img-top listing-thumb" loading="lazy" />
+    }
+    <div class="card-body">
+        <div class="fw-semibold text-truncate">@Listing.Title</div>
+        <div class="fs-5 fw-bold">@Display.Kr(Listing.Price)</div>
+        <div class="small text-muted">@Listing.Condition.ToText() · @Listing.CategoryName</div>
+        @if (Listing.Status != ListingStatus.Active)
+        {
+            <span class="badge text-bg-secondary mt-2">@Listing.Status.ToText()</span>
+        }
+    </div>
+</a>
+
+@code {
+    [Parameter, EditorRequired] public ListingSummaryDto Listing { get; set; } = default!;
+}

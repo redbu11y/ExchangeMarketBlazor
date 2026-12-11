@@ -2,41 +2,112 @@
 @attribute [StreamRendering]
 @inject IMarketApi Api
 
-<PageTitle>ExchangeMarket</PageTitle>
+<PageTitle>Listings · ExchangeMarket</PageTitle>
 
-<h1>ExchangeMarket</h1>
+<h1 class="h3 mb-3">Find something second-hand</h1>
+
+@* A plain GET form: every filter ends up in the URL, so searches can be bookmarked and shared *@
+<form method="get" class="row g-2 mb-4">
+    <div class="col-12 col-lg-4">
+        <input name="search" value="@Search" class="form-control" placeholder="Search titles and descriptions…" />
+    </div>
+    <div class="col-6 col-lg-2">
+        <select name="categoryId" class="form-select">
+            <option value="">All categories</option>
+            @foreach (var c in categories)
+            {
+                <option value="@c.Id" selected="@(c.Id == CategoryId)">@c.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-6 col-lg-2">
+        <select name="condition" class="form-select">
+            <option value="">Any condition</option>
+            @foreach (var c in Enum.GetValues<Condition>())
+            {
+                <option value="@c" selected="@(c == SelectedCondition)">@c.ToText()</option>
+            }
+        </select>
+    </div>
+    <div class="col-6 col-lg-1">
+        <input name="minPrice" type="number" min="0" value="@MinPrice" class="form-control" placeholder="Min kr" />
+    </div>
+    <div class="col-6 col-lg-1">
+        <input name="maxPrice" type="number" min="0" value="@MaxPrice" class="form-control" placeholder="Max kr" />
+    </div>
+    <div class="col-8 col-lg-1">
+        <select name="sort" class="form-select">
+            <option value="newest" selected="@(Sort is null or "newest")">Newest</option>
+            <option value="price_asc" selected="@(Sort == "price_asc")">Cheapest</option>
+            <option value="price_desc" selected="@(Sort == "price_desc")">Most expensive</option>
+        </select>
+    </div>
+    <div class="col-4 col-lg-1 d-grid">
+        <button type="submit" class="btn btn-primary">Search</button>
+    </div>
+</form>
 
 <ErrorAlert Error="error" />
 
-@if (loading)
+@if (listings is null && error is null)
 {
-    <p>Loading listings…</p>
+    <p class="text-muted">Loading listings…</p>
 }
-else if (categories is not null && listings is not null)
+else if (listings is not null)
 {
-    <p>@categories.Count categories · @listings.Count active listings</p>
-    <ul>
-        @foreach (var l in listings.Take(5))
-        {
-            <li>@l.Title – @l.Price NOK (@l.Condition, @l.CategoryName)</li>
-        }
-    </ul>
+    <p class="text-muted small">@listings.Count @(listings.Count == 1 ? "listing" : "listings")</p>
+
+    @if (listings.Count == 0)
+    {
+        <div class="text-center text-muted py-5">
+            <p>No listings match your search.</p>
+            <a href="/">Clear all filters</a>
+        </div>
+    }
+    else
+    {
+        <div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-3">
+            @foreach (var listing in listings)
+            {
+                <div class="col"><ListingCard Listing="listing" /></div>
+            }
+        </div>
+    }
 }
 
 @code {
-    private bool loading = true;
-    private List<CategoryDto>? categories;
+    [SupplyParameterFromQuery] private string? Search { get; set; }
+    [SupplyParameterFromQuery] private int? CategoryId { get; set; }
+    [SupplyParameterFromQuery(Name = "condition")] private string? ConditionText { get; set; }
+    [SupplyParameterFromQuery] private int? MinPrice { get; set; }
+    [SupplyParameterFromQuery] private int? MaxPrice { get; set; }
+    [SupplyParameterFromQuery] private string? Sort { get; set; }
+
+    private List<CategoryDto> categories = [];
     private List<ListingSummaryDto>? listings;
     private ApiError? error;
+    
+    private Condition? SelectedCondition =>
+        Enum.TryParse<Condition>(ConditionText, out var c) ? c : null;
 
     protected override async Task OnInitializedAsync()
     {
-        var categoryResult = await Api.GetCategoriesAsync();
-        var listingResult = await Api.SearchListingsAsync(new ListingQueryDto());
+        var categoriesTask = Api.GetCategoriesAsync();
+        var listingsTask = Api.SearchListingsAsync(new ListingQueryDto
+        {
+            Search = Search,
+            CategoryId = CategoryId,
+            Condition = SelectedCondition,
+            MinPrice = MinPrice,
+            MaxPrice = MaxPrice,
+            Sort = Sort
+        });
 
-        categories = categoryResult.Value;
+        var categoryResult = await categoriesTask;
+        var listingResult = await listingsTask;
+
+        categories = categoryResult.Value ?? [];
         listings = listingResult.Value;
-        error = categoryResult.Error ?? listingResult.Error;
-        loading = false;
+        error = listingResult.Error ?? categoryResult.Error;
     }
 }

@@ -36,3 +36,15 @@ h1:focus {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
 }
+
+.listing-card { transition: box-shadow .15s ease; }
+.listing-card:hover { box-shadow: 0 .25rem .75rem rgba(0,0,0,.08); }
+
+.listing-thumb { height: 180px; object-fit: cover; }
+.listing-hero { max-height: 420px; object-fit: cover; }
+.listing-hero.listing-thumb-empty { height: 320px; }
+
+.listing-thumb-empty {
+    display: flex; align-items: center; justify-content: center;
+    height: 180px; background: #f1f3f5; color: #6c757d; font-size: .9rem;
+}

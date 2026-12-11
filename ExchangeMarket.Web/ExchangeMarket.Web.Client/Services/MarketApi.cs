@@ -14,42 +14,68 @@ public class MarketApi (HttpClient http, IApiTokenProvider tokens) : IMarketApi
         Converters = { new JsonStringEnumConverter() }
     };
     
+    private static readonly ApiError Unreachable = new (503, "Market can't be reached.");
+    
+    //Authentication
+    public Task<ApiResult<UserDto>> GetMeAsync() => SendAsync<UserDto>(Get("api/auth/me"));
+    
     //Categories
     public Task<ApiResult<List<CategoryDto>>> GetCategoriesAsync() =>
-        SendAsync<List<CategoryDto>>(new (HttpMethod.Get, "api/categories"));
-    
-    public Task<ApiResult<UserDto>> GetMeAsync() =>
-        SendAsync<UserDto>(new(HttpMethod.Get, "api/auth/me"));
+        SendAsync<List<CategoryDto>>(Get("api/categories"));
     
     //Listing
     public Task<ApiResult<List<ListingSummaryDto>>> SearchListingsAsync(ListingQueryDto query) =>
-        SendAsync<List<ListingSummaryDto>>(new (HttpMethod.Get, "api/listings"));
-    
-    public Task<ApiResult<ListingDetailDto>> GetListingAsync(int id) =>
-        SendAsync<ListingDetailDto>(new(HttpMethod.Get, "api/listings/{id}"));
+        SendAsync<List<ListingSummaryDto>>(Get("api/listings" + ToQueryString(query)));
 
+    public Task<ApiResult<ListingDetailDto>> GetListingAsync(int id) =>
+        SendAsync<ListingDetailDto>(Get($"api/listings/{id}"));
+    
+    //offer
+    public Task<ApiResult<OfferDto>> PlaceOfferAsync(int listingId, int amount) =>
+        SendAsync<OfferDto>(Post($"api/listings/{listingId}/offers", new CreateOfferDto { Amount = amount }));
+    
+    //Favorites
+    public Task<ApiResult<List<ListingSummaryDto>>> GetFavoritesAsync() =>
+        SendAsync<List<ListingSummaryDto>>(Get("api/favorites"));
+
+    public Task<ApiResult> AddFavoriteAsync(int listingId) =>
+        SendCommandAsync(Post($"api/favorites/{listingId}"));
+
+    public Task<ApiResult> RemoveFavoriteAsync(int listingId) =>
+        SendCommandAsync(new HttpRequestMessage(HttpMethod.Delete, $"api/favorites/{listingId}"));
+    
+    //analytics
+    public Task<ApiResult<PriceHistoryDto>> GetPriceHistoryAsync(int listingId) =>
+        SendAsync<PriceHistoryDto>(Get($"api/analytics/listings/{listingId}/price-history"));
+    
+    
+    private static HttpRequestMessage Get(string url) => new(HttpMethod.Get, url);
+    private static HttpRequestMessage Post(string url, object? body = null) => new(HttpMethod.Post, url)
+    {
+        Content = body is null ? null : JsonContent.Create(body, body.GetType(), options: Json)
+    };
+    
     private async Task<ApiResult<T>> SendAsync<T>(HttpRequestMessage request)
     {
         try
         {
+            using var response = await SendWithTokenAsync(request);
             var token = await tokens.GetTokenAsync();
             if (token is not null)
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             
-            using var response = await http.SendAsync(request);
-
             if (!response.IsSuccessStatusCode)
                 return ApiResult<T>.Failure(await ReadErrorAsync(response));
             
             if (response.StatusCode  == HttpStatusCode.NoContent || response.Content.Headers.ContentLength == 0)
                 return ApiResult<T>.Success(default!);
-
-            var value = await response.Content.ReadFromJsonAsync<T>(Json);
-            return ApiResult<T>.Success(value);
+            
+            return ApiResult<T>.Success((await response.Content.ReadFromJsonAsync<T>(Json))!);
+            
         }
         catch (HttpRequestException)
         {
-            return ApiResult<T>.Failure(new ApiError(503, "Server can't be reached."));
+            return ApiResult<T>.Failure(Unreachable);
         }
     }
 
@@ -102,4 +128,31 @@ public class MarketApi (HttpClient http, IApiTokenProvider tokens) : IMarketApi
     }
     
     private record ProblemResponse(string? Title, int? Status, Dictionary<string, string[]>? Errors);
+
+    private async Task<ApiResult> SendCommandAsync(HttpRequestMessage request)
+    {
+        try
+        {
+            using var response = await SendWithTokenAsync(request);
+            return response.IsSuccessStatusCode
+                ? ApiResult.Success()
+                : ApiResult.Failure(await ReadErrorAsync(response));
+        }
+        catch (HttpRequestException)
+        {
+            return ApiResult.Failure(Unreachable);
+        }
+    }
+    
+    private async Task<HttpResponseMessage> SendWithTokenAsync(HttpRequestMessage request)
+    {
+        var token = await tokens.GetTokenAsync();
+        if (token is not null)
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        return await http.SendAsync(request);
+    }
+    
+    
+    
 }

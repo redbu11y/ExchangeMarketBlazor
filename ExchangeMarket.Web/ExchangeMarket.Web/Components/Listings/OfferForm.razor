@@ -1,0 +1,72 @@
+﻿@inject IMarketApi Api
+
+<div class="card">
+    <div class="card-body">
+        <AuthorizeView>
+            <Authorized>
+                @if (context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value == SellerId)
+                {
+                    <p class="mb-0 small">
+                        This is your listing. You'll find the offers under <a href="my/listings">My listings</a>.
+                    </p>
+                }
+                else if (sent is not null)
+                {
+                    <div class="alert alert-success mb-0" >
+                        Your offer of <strong>@Display.Kr(sent.Amount) </strong> was sent to the seller.
+                        Follow it under <a href="my/offers">My offers</a>.
+                    </div>
+                }
+                else
+                {
+                    <h2 class="h6">Make an offer</h2>
+
+                    <EditForm Model="model" OnValidSubmit="SubmitAsync" Context="formContext">
+                        <DataAnnotationsValidator />
+                        <div class="input-group">
+                            <InputNumber @bind-Value="model.Amount" class="form-control" placeholder="Amount" min="@MinimumOffer" />
+                            <span class="input-group-text">kr </span>
+                            <button type="submit" class="btn btn-primary" disabled="@busy">
+                                @(busy ? "Sending…" : "Send offer")
+                            </button>
+                        </div>
+                        <div class="form-text">The minimum offer is @Display.Kr(MinimumOffer), half the asking price.</div>
+                        <ValidationMessage For="() => model.Amount" />
+                    </EditForm>
+
+                    <div class="mt-2"><ErrorAlert Error="error" /></div>
+                }
+            </Authorized>
+            <NotAuthorized>
+                <p class="mb-0">
+                    <a href="account/login?returnUrl=@Uri.EscapeDataString($"/listings/{ListingId}")">Log in</a>
+                    to make an offer.
+                </p>
+            </NotAuthorized>
+        </AuthorizeView>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public int ListingId { get; set; }
+    [Parameter, EditorRequired] public string SellerId { get; set; } = "";
+    [Parameter, EditorRequired] public int Price { get; set; }
+
+    private readonly CreateOfferDto model = new();
+    private OfferDto? sent;
+    private ApiError? error;
+    private bool busy;
+
+    private int MinimumOffer => (Price + 1) / 2;
+
+    private async Task SubmitAsync()
+    {
+        busy = true;
+        error = null;
+        var result = await Api.PlaceOfferAsync(ListingId, model.Amount);
+        if (result.IsSuccess) sent = result.Value;
+        else error = result.Error;
+
+        busy = false;
+    }
+}

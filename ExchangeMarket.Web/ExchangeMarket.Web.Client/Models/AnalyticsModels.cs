@@ -9,7 +9,7 @@ public record CategoryStatsDto(
     decimal? MeanSoldPrice, decimal? MedianSoldPrice, decimal? StdDevSoldPrice,
     decimal? AverageDaysToSell, decimal? AverageDiscountPercent, decimal SalesRatio);
 
-public record PriceChangeDto(int oldPrice, int newPrice, DateTime ChangedDate);
+public record PriceChangeDto(int OldPrice, int NewPrice, DateTime ChangedDate);
 
 public record PriceHistoryDto(
     int ListingId,

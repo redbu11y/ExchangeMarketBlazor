@@ -1,0 +1,43 @@
+﻿@if (Assessment is not null || SuggestedPrice is not null)
+{
+    <div class="alert @AlertClass mb-3">
+        <div class="fw-semibold mb-1">@Headline</div>
+        <div class="small">@Explanation</div>
+        @if (SuggestedPrice is not null)
+        {
+            <div class="small mt-1">
+                Similar items in this condition typically sell for about <strong>@Display.Kr(SuggestedPrice.Value)</strong>.
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string? Assessment { get; set; }
+    [Parameter] public int? SuggestedPrice { get; set; }
+    
+    [Parameter] public bool ForSeller { get; set; }
+
+    private string AlertClass => Assessment switch
+    {
+        "High" => "alert-warning",
+        "Low"  => "alert-info",
+        _      => "alert-light border"
+    };
+
+    private string Headline => Assessment switch
+    {
+        "Low" => ForSeller ? "Your price is low" : "Priced below the market",
+        "High" => ForSeller ? "Your price is high" : "Priced above the market",
+        "Normal" => ForSeller ? "Your price looks right" : "Fair price",
+        _ => "Price check"
+    };
+
+    private string Explanation => Assessment switch
+    {
+        "Low" => "Compared with similar items the price is unusually low.",
+        "High" => "Compared with similar items the price is unusually high.",
+        "Normal" => "This price is fair.",
+        _ => "Not enough data."
+    };
+}

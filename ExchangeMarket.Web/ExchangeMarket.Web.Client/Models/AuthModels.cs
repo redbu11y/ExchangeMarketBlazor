@@ -7,5 +7,5 @@ public record UserDto(string Id, string Email, string FullName, IList<string> Ro
 public class UpdateProfileDto
 {
     [Required,MaxLength(100)]
-    public string fullname { get; set; }
+    public string FullName  { get; set; } = string.Empty;
 }
