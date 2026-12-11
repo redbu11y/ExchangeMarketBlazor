@@ -34,4 +34,5 @@ public interface IMarketApi
     //analytic
     Task<ApiResult<PriceHistoryDto>> GetPriceHistoryAsync(int listingId);
     Task<ApiResult<PriceSuggestionDto>> GetPriceSuggestionAsync(int categoryId, Condition condition);
+    Task<ApiResult<List<CategoryStatsDto>>> GetMarketOverviewAsync();
 }

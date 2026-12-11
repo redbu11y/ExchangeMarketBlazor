@@ -1,0 +1,181 @@
+﻿@page "/statistics"
+@rendermode InteractiveWebAssembly
+@inject IMarketApi Api
+
+<PageTitle>Market statistics · ExchangeMarket</PageTitle>
+
+<h1 class="h3 mb-1">Market statistics</h1>
+<p class="text-muted mb-4">Based on completed sales on ExchangeMarket.</p>
+
+<ErrorAlert Error="error" />
+
+@if (Stats is null && error is null)
+{
+    <p class="text-muted">Loading statistics…</p>
+}
+else if (Stats is not null)
+{
+    
+    <div class="card mb-4">
+        <div class="card-body">
+            <h2 class="h6">At a glance</h2>
+            <ul class="mb-0">
+                @foreach (var insight in Insights())
+                {
+                    <li>@insight</li>
+                }
+            </ul>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h2 class="h6 mb-0">Compare categories</h2>
+                <select class="form-select form-select-sm w-auto" @bind="metricKey"
+                        disabled="@(!RendererInfo.IsInteractive)" aria-label="Choose what to compare">
+                    @foreach (var m in Metrics)
+                    {
+                        <option value="@m.Key">@m.Label</option>
+                    }
+                </select>
+            </div>
+
+            @foreach (var row in ChartRows)
+            {
+                <div class="stat-row" @key="row.CategoryId">
+                    <div class="stat-label text-truncate">@row.CategoryName</div>
+                    <div class="stat-track"><div class="stat-bar" style="width: @BarWidth(row)%"></div></div>
+                    <div class="stat-value">@FormatValue(SelectedMetric, row)</div>
+                </div>
+            }
+
+            <p class="small text-muted mt-2 mb-0">@SelectedMetric.Help</p>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr>
+                    <th><button class="btn btn-link btn-sm p-0" @onclick='() => SortBy("name")'>Category@(Arrow("name"))</button></th>
+                    @foreach (var m in Metrics)
+                    {
+                        <th class="text-end">
+                            <button class="btn btn-link btn-sm p-0" @onclick="() => SortBy(m.Key)">@m.Label@(Arrow(m.Key))</button>
+                        </th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in TableRows)
+                {
+                    <tr @key="row.CategoryId">
+                        <td><a href="/?categoryId=@row.CategoryId">@row.CategoryName</a></td>
+                        @foreach (var m in Metrics)
+                        {
+                            <td class="text-end">@FormatValue(m, row)</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    [PersistentState] public List<CategoryStatsDto>? Stats { get; set; }
+
+    private ApiError? error;
+    private string metricKey = "median";
+    private string sortKey = "name";
+    private bool sortDescending;
+
+    private record Metric(string Key, string Label, string Help,
+                          Func<CategoryStatsDto, decimal?> Value, Func<decimal, string> Format);
+
+    private static readonly Metric[] Metrics =
+    [
+        new("median", "Median sale price", "Half of the items sold for less than this and half for more.",
+            s => s.MedianSoldPrice, v => Display.Kr(v)),
+        new("days", "Days to sell", "Average number of days from an item is listed until it is sold.",
+            s => s.AverageDaysToSell, v => $"{v:0.#} days"),
+        new("discount", "Average discount", "How far below the original asking price items sold, on average.",
+            s => s.AverageDiscountPercent, v => $"{v:0.#} %"),
+        new("ratio", "Share sold", "Sold listings out of all listings ever posted in the category.",
+            s => s.SalesRatio, v => $"{v * 100:0} %"),
+        new("sold", "Items sold", "Number of completed sales.",
+            s => s.SoldCount, v => $"{v:0}"),
+        new("active", "For sale now", "Listings that are currently for sale.",
+            s => s.ActiveCount, v => $"{v:0}")
+    ];
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Stats is not null) return;
+
+        var result = await Api.GetMarketOverviewAsync();
+        Stats = result.Value;
+        error = result.Error;
+    }
+
+    //Chart
+    private Metric SelectedMetric => Metrics.First(m => m.Key == metricKey);
+
+    private List<CategoryStatsDto> ChartRows =>
+        Stats!.OrderByDescending(s => SelectedMetric.Value(s) ?? decimal.MinValue).ToList();
+
+    private decimal BarWidth(CategoryStatsDto row)
+    {
+        var max = Stats!.Max(s => SelectedMetric.Value(s) ?? 0);
+        var value = SelectedMetric.Value(row) ?? 0;
+        return max <= 0 ? 0 : Math.Round(value / max * 100, 1);
+    }
+
+    private static string FormatValue(Metric metric, CategoryStatsDto row) =>
+        metric.Value(row) is decimal v ? metric.Format(v) : "–";
+    
+    private IEnumerable<CategoryStatsDto> TableRows
+    {
+        get
+        {
+            if (sortKey == "name")
+                return sortDescending ? Stats!.OrderByDescending(s => s.CategoryName) : Stats!.OrderBy(s => s.CategoryName);
+
+            var metric = Metrics.First(m => m.Key == sortKey);
+            return sortDescending
+                ? Stats!.OrderByDescending(s => metric.Value(s) ?? decimal.MinValue)
+                : Stats!.OrderBy(s => metric.Value(s) ?? decimal.MaxValue);
+        }
+    }
+
+    private void SortBy(string key)
+    {
+        sortDescending = sortKey == key ? !sortDescending : key != "name";
+        sortKey = key;
+    }
+
+    private string Arrow(string key) => sortKey != key ? "" : sortDescending ? " ↓" : " ↑";
+
+    //return format
+    private IEnumerable<string> Insights()
+    {
+        var withSales = Stats!.Where(s => s.SoldCount > 0).ToList();
+
+        var fastest = withSales.Where(s => s.AverageDaysToSell is not null).MinBy(s => s.AverageDaysToSell);
+        if (fastest is not null)
+            yield return $"Items in {fastest.CategoryName} sell fastest: {fastest.AverageDaysToSell:0.#} days on average.";
+
+        var biggestDiscount = withSales.Where(s => s.AverageDiscountPercent is not null).MaxBy(s => s.AverageDiscountPercent);
+        if (biggestDiscount is not null)
+            yield return $"Buyers get the biggest discounts in {biggestDiscount.CategoryName}: " +
+                         $"{biggestDiscount.AverageDiscountPercent:0.#} % below the original price on average.";
+
+        var bestRatio = Stats!.MaxBy(s => s.SalesRatio);
+        if (bestRatio is not null)
+            yield return $"{bestRatio.CategoryName} has the highest share of listings that end in a sale ({bestRatio.SalesRatio * 100:0} %).";
+
+        foreach (var thin in Stats!.Where(s => s.SoldCount < 3))
+            yield return $"{thin.CategoryName} has only {thin.SoldCount} sales so far, so price suggestions aren't available there yet.";
+    }
+}

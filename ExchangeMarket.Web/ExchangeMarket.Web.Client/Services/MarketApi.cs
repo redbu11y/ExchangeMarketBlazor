@@ -78,6 +78,9 @@ public class MarketApi (HttpClient http, IApiTokenProvider tokens) : IMarketApi
     public Task<ApiResult<PriceSuggestionDto>> GetPriceSuggestionAsync(int categoryId, Condition condition) =>
         SendAsync<PriceSuggestionDto>(Get($"api/analytics/price-suggestion?categoryId={categoryId}&condition={condition}"));
     
+    public Task<ApiResult<List<CategoryStatsDto>>> GetMarketOverviewAsync() =>
+        SendAsync<List<CategoryStatsDto>>(Get("api/analytics/overview"));
+    
     
     private static HttpRequestMessage Get(string url) => new(HttpMethod.Get, url);
     private static HttpRequestMessage Post(string url, object? body = null) => new(HttpMethod.Post, url)
