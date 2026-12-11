@@ -1,0 +1,144 @@
+﻿@page "/admin/categories"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = "Admin")]
+@inject IMarketApi Api
+
+<PageTitle>Categories · Admin · ExchangeMarket</PageTitle>
+
+<h1 class="h3 mb-3">Categories</h1>
+
+@if (message is not null)
+{
+    <div class="alert alert-success">@message</div>
+}
+<ErrorAlert Error="error" />
+
+<div class="card mb-4">
+    <div class="card-body">
+        <h2 class="h6">Add a category</h2>
+        <EditForm Model="newCategory" OnValidSubmit="AddAsync">
+            <DataAnnotationsValidator />
+            <div class="input-group">
+                <InputText @bind-Value="newCategory.Name" class="form-control" placeholder="Category name" maxlength="50" />
+                <button type="submit" class="btn btn-primary" disabled="@busy">Add</button>
+            </div>
+            <ValidationMessage For="() => newCategory.Name" />
+        </EditForm>
+    </div>
+</div>
+
+@if (Categories is null && error is null)
+{
+    <p class="text-muted">Loading categories…</p>
+}
+else if (Categories is not null)
+{
+    <ul class="list-group">
+        @foreach (var category in Categories)
+        {
+            <li class="list-group-item d-flex flex-wrap gap-2 align-items-center" @key="category.Id">
+                @if (editingId == category.Id)
+                {
+                    <input class="form-control form-control-sm me-auto" style="max-width: 20rem"
+                           @bind="editName" @bind:event="oninput" maxlength="50" aria-label="New name" />
+                    <button class="btn btn-sm btn-primary" disabled="@(busy || string.IsNullOrWhiteSpace(editName))"
+                            @onclick="() => RenameAsync(category)">Save</button>
+                    <button class="btn btn-sm btn-link" @onclick="() => editingId = null">Cancel</button>
+                }
+                else if (confirmDeleteId == category.Id)
+                {
+                    <span class="me-auto">Delete <strong>@category.Name</strong>?</span>
+                    <button class="btn btn-sm btn-danger" disabled="@busy" @onclick="() => DeleteAsync(category)">Yes, delete</button>
+                    <button class="btn btn-sm btn-link" @onclick="() => confirmDeleteId = null">Cancel</button>
+                }
+                else
+                {
+                    <a href="/?categoryId=@category.Id" class="me-auto">@category.Name</a>
+                    <button class="btn btn-sm btn-outline-primary" @onclick="() => StartEdit(category)">Rename</button>
+                    <button class="btn btn-sm btn-outline-danger" @onclick="() => StartDelete(category)">Delete</button>
+                }
+            </li>
+        }
+    </ul>
+    <p class="small text-muted mt-2">A category that still has listings can't be deleted.</p>
+}
+
+@code {
+    [PersistentState] public List<CategoryDto>? Categories { get; set; }
+
+    private CategoryRequestDto newCategory = new();
+    private int? editingId, confirmDeleteId;
+    private string editName = "";
+    private bool busy;
+    private string? message;
+    private ApiError? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Categories is null)
+            await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var result = await Api.GetCategoriesAsync();
+        Categories = result.Value;
+        error = result.Error;
+    }
+
+    private void StartEdit(CategoryDto category)
+    {
+        editingId = category.Id;
+        editName = category.Name;
+        confirmDeleteId = null;
+    }
+
+    private void StartDelete(CategoryDto category)
+    {
+        confirmDeleteId = category.Id;
+        editingId = null;
+    }
+
+    private async Task AddAsync()
+    {
+        var name = newCategory.Name.Trim();
+        if (await RunAsync(async () => await Api.CreateCategoryAsync(name), $"Added \"{name}\"."))
+            newCategory = new();
+    }
+
+    private async Task RenameAsync(CategoryDto category)
+    {
+        var name = editName.Trim();
+        if (await RunAsync(async () => await Api.UpdateCategoryAsync(category.Id, name),
+                $"Renamed \"{category.Name}\" to \"{name}\"."))
+            editingId = null;
+    }
+
+    private async Task DeleteAsync(CategoryDto category)
+    {
+        await RunAsync(() => Api.DeleteCategoryAsync(category.Id), $"Deleted \"{category.Name}\".");
+        confirmDeleteId = null;
+    }
+
+    ///<summary>Runs the API, shows the result and reloads. Returns true on success.</summary>
+    private async Task<bool> RunAsync(Func<Task<ApiResult>> action, string successMessage)
+    {
+        busy = true;
+        message = null;
+        error = null;
+
+        var result = await action();
+        if (result.IsSuccess)
+        {
+            message = successMessage;
+            await LoadAsync();
+        }
+        else
+        {
+            error = result.Error;
+        }
+
+        busy = false;
+        return result.IsSuccess;
+    }
+}

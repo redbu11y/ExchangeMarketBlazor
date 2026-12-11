@@ -23,6 +23,16 @@ public class MarketApi (HttpClient http, IApiTokenProvider tokens) : IMarketApi
     public Task<ApiResult<List<CategoryDto>>> GetCategoriesAsync() =>
         SendAsync<List<CategoryDto>>(Get("api/categories"));
     
+    //Categories admin actions
+    public Task<ApiResult<CategoryDto>> CreateCategoryAsync(string name) =>
+        SendAsync<CategoryDto>(Post("api/categories", new CategoryRequestDto { Name = name }));
+
+    public Task<ApiResult<CategoryDto>> UpdateCategoryAsync(int id, string name) =>
+        SendAsync<CategoryDto>(Put($"api/categories/{id}", new CategoryRequestDto { Name = name }));
+
+    public Task<ApiResult> DeleteCategoryAsync(int id) =>
+        SendCommandAsync(new HttpRequestMessage(HttpMethod.Delete, $"api/categories/{id}"));
+    
     //Listing
     public Task<ApiResult<List<ListingSummaryDto>>> SearchListingsAsync(ListingQueryDto query) =>
         SendAsync<List<ListingSummaryDto>>(Get("api/listings" + ToQueryString(query)));

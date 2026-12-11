@@ -10,6 +10,11 @@ public interface IMarketApi
     //Categories
     Task<ApiResult<List<CategoryDto>>> GetCategoriesAsync();
     
+    //Categories admin actions
+    Task<ApiResult<CategoryDto>> CreateCategoryAsync(string name);
+    Task<ApiResult<CategoryDto>> UpdateCategoryAsync(int id, string name);
+    Task<ApiResult> DeleteCategoryAsync(int id);
+    
     //Listing
     Task<ApiResult<List<ListingSummaryDto>>> SearchListingsAsync(ListingQueryDto  query);
     Task<ApiResult<ListingDetailDto>> GetListingAsync(int id);
