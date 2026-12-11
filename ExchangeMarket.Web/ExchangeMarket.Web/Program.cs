@@ -17,6 +17,8 @@ builder.Services.AddHttpClient<IMarketApi, MarketApi>(client =>
     client.BaseAddress = new Uri(builder.Configuration["Api:BaseUrl"]
                                  ??throw new InvalidOperationException("Api:BaseUrl is missing from Settings")));
 
+
+
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
@@ -39,6 +41,12 @@ builder.Services.AddScoped<IApiTokenProvider, ServerApiTokenProvider>();
 builder.Services.AddHttpClient<IMarketApi, MarketApi>(c => c.BaseAddress = apiBaseUrl);
 builder.Services.AddHttpClient<AccountService>(c => c.BaseAddress = apiBaseUrl);
 builder.Services.AddHttpClient(BffProxy.ClientName, c => c.BaseAddress = apiBaseUrl);
+
+builder.Services.AddHttpClient<IMarketApi, MarketApi>(c => c.BaseAddress = apiBaseUrl)
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+
+builder.Services.AddHttpClient(BffProxy.ClientName, c => c.BaseAddress = apiBaseUrl)
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 
 var app = builder.Build();
 

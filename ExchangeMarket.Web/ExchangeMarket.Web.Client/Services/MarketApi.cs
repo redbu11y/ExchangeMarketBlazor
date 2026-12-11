@@ -109,6 +109,7 @@ public class MarketApi (HttpClient http, IApiTokenProvider tokens) : IMarketApi
         }
     }
 
+    /*
     private static async Task<ApiError> ReadErrorAsync(HttpResponseMessage response)
     {
         var status = (int)response.StatusCode;
@@ -125,8 +126,31 @@ public class MarketApi (HttpClient http, IApiTokenProvider tokens) : IMarketApi
         }
         return new ApiError(status, message ?? BackupMessage(status));
     }
+    */
+    private static async Task<ApiError> ReadErrorAsync(HttpResponseMessage response)
+    {
+        var status = (int)response.StatusCode;
+        var body = await response.Content.ReadAsStringAsync();
 
-    private static string BackupMessage(int status) => status switch
+        // TEMP: see exactly what the API answered
+        Console.WriteLine($"API error {status} for {response.RequestMessage?.Method} {response.RequestMessage?.RequestUri}: '{body}'");
+
+        string? message = null;
+        if (!string.IsNullOrWhiteSpace(body))
+        {
+            try
+            {
+                var problem = JsonSerializer.Deserialize<ProblemResponse>(body, Json);
+                message = problem?.Errors?.Values.SelectMany(v => v).FirstOrDefault() ?? problem?.Title;
+            }
+            catch (JsonException) { }
+        }
+
+        return new ApiError(status, message ?? FallbackMessage(status));
+    }
+    
+
+    private static string FallbackMessage(int status) => status switch
     {
         400 => "Entered info is not valid.",
         401 => "You need to log in to use that action.",
