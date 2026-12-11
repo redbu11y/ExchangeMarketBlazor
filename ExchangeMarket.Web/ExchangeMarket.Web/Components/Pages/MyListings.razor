@@ -1,0 +1,198 @@
+﻿@page "/my/listings"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inject IMarketApi Api
+
+<PageTitle>My listings · ExchangeMarket</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">My listings</h1>
+    <a href="listings/new" class="btn btn-primary">+ Sell something</a>
+</div>
+
+@if (message is not null)
+{
+    <div class="alert alert-success">@message</div>
+}
+<ErrorAlert Error="error" />
+
+@if (Listings is null && error is null)
+{
+    <p class="text-muted">Loading your listings…</p>
+}
+else if (Listings is { Count: 0 })
+{
+    <p>You haven't listed anything yet. <a href="listings/new">Sell your first item</a>.</p>
+}
+else if (Listings is not null)
+{
+    <div class="list-group">
+        @foreach (var listing in Listings)
+        {
+            <div class="list-group-item" @key="listing.Id">
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    <div class="me-auto">
+                        <a href="listings/@listing.Id" class="fw-semibold">@listing.Title</a>
+                        <div class="small text-muted">
+                            @Display.Kr(listing.Price) · @listing.CategoryName · listed @Display.Date(listing.CreatedDate)
+                        </div>
+                    </div>
+
+                    <span class="badge @listing.Status.BadgeClass()">@listing.Status.ToText()</span>
+
+                    <button class="btn btn-sm btn-outline-secondary" @onclick="() => ToggleOffersAsync(listing.Id)">
+                        @(openListingId == listing.Id ? "Hide offers" : "Offers")
+                    </button>
+
+                    @if (listing.Status == ListingStatus.Active)
+                    {
+                        <a href="listings/@listing.Id/edit" class="btn btn-sm btn-outline-primary">Edit</a>
+
+                        @if (confirmRemoveId == listing.Id)
+                        {
+                            <button class="btn btn-sm btn-danger" disabled="@busy" @onclick="() => RemoveAsync(listing)">Yes, remove</button>
+                            <button class="btn btn-sm btn-link" @onclick="() => confirmRemoveId = null">Cancel</button>
+                        }
+                        else
+                        {
+                            <button class="btn btn-sm btn-outline-danger" @onclick="() => confirmRemoveId = listing.Id">Remove</button>
+                        }
+                    }
+                </div>
+
+                @if (openListingId == listing.Id)
+                {
+                    <div class="mt-3">
+                        @if (offers is null)
+                        {
+                            <p class="small text-muted mb-0">Loading offers…</p>
+                        }
+                        else if (offers.Count == 0)
+                        {
+                            <p class="small text-muted mb-0">No offers yet.</p>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table table-sm align-middle mb-0">
+                                    <thead>
+                                        <tr><th>Buyer</th><th>Offer</th><th>Status</th><th>Date</th><th></th></tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var offer in offers)
+                                        {
+                                            <tr @key="offer.Id">
+                                                <td>@offer.BuyerName</td>
+                                                <td class="fw-semibold">@Display.Kr(offer.Amount)</td>
+                                                <td><span class="badge @offer.Status.BadgeClass()">@offer.Status.ToText()</span></td>
+                                                <td class="small text-muted">@Display.Date(offer.CreatedDate)</td>
+                                                <td class="text-end text-nowrap">
+                                                    @if (offer.Status == OfferStatus.Pending && listing.Status == ListingStatus.Active)
+                                                    {
+                                                        @if (confirmAcceptId == offer.Id)
+                                                        {
+                                                            <span class="small me-2">Sell to @offer.BuyerName for @Display.Kr(offer.Amount)?</span>
+                                                            <button class="btn btn-sm btn-success" disabled="@busy" @onclick="() => AcceptAsync(offer)">Yes, sell</button>
+                                                            <button class="btn btn-sm btn-link" @onclick="() => confirmAcceptId = null">Cancel</button>
+                                                        }
+                                                        else
+                                                        {
+                                                            <button class="btn btn-sm btn-success" @onclick="() => confirmAcceptId = offer.Id">Accept</button>
+                                                            <button class="btn btn-sm btn-outline-danger" disabled="@busy" @onclick="() => RejectAsync(offer)">Decline</button>
+                                                        }
+                                                    }
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+
+    [PersistentState] public List<ListingSummaryDto>? Listings { get; set; }
+
+    private List<OfferDto>? offers;
+    private int? openListingId, confirmRemoveId, confirmAcceptId;
+    private bool busy;
+    private string? message;
+    private ApiError? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Listings is null)
+            await LoadListingsAsync();
+    }
+
+    private async Task LoadListingsAsync()
+    {
+        var result = await Api.GetMyListingsAsync();
+        Listings = result.Value;
+        error = result.Error;
+    }
+
+    private async Task LoadOffersAsync(int listingId)
+    {
+        var result = await Api.GetOffersForListingAsync(listingId);
+        offers = result.Value ?? [];
+        error = result.Error;
+    }
+
+    private async Task ToggleOffersAsync(int listingId)
+    {
+        confirmAcceptId = null;
+        if (openListingId == listingId)
+        {
+            openListingId = null;
+            return;
+        }
+
+        openListingId = listingId;
+        offers = null;
+        await LoadOffersAsync(listingId);
+    }
+
+    private async Task AcceptAsync(OfferDto offer)
+    {
+        await RunAsync(() => Api.AcceptOfferAsync(offer.Id),
+            $"Sold to {offer.BuyerName} for {Display.Kr(offer.Amount)}. Other offers were declined automatically.");
+        confirmAcceptId = null;
+        await LoadListingsAsync();
+        await LoadOffersAsync(offer.ListingId);
+    }
+
+    private async Task RejectAsync(OfferDto offer)
+    {
+        await RunAsync(() => Api.RejectOfferAsync(offer.Id), $"You declined {offer.BuyerName}'s offer.");
+        await LoadOffersAsync(offer.ListingId);
+    }
+
+    private async Task RemoveAsync(ListingSummaryDto listing)
+    {
+        await RunAsync(() => Api.RemoveListingAsync(listing.Id), $"\"{listing.Title}\" was removed.");
+        confirmRemoveId = null;
+        await LoadListingsAsync();
+    }
+
+    //sucsess or error message
+    private async Task RunAsync<TResult>(Func<Task<TResult>> action, string successMessage)
+        where TResult : ApiResult
+    {
+        busy = true;
+        message = null;
+        error = null;
+
+        var result = await action();
+        if (result.IsSuccess) message = successMessage;
+        else error = result.Error;
+
+        busy = false;
+    }
+}

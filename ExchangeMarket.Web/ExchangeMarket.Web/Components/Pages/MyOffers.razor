@@ -1,0 +1,109 @@
+﻿@page "/my/offers"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inject IMarketApi Api
+
+<PageTitle>My offers · ExchangeMarket</PageTitle>
+
+<h1 class="h3 mb-3">My offers</h1>
+
+@if (message is not null)
+{
+    <div class="alert alert-success">@message</div>
+}
+<ErrorAlert Error="error" />
+
+@if (Offers is null && error is null)
+{
+    <p class="text-muted">Loading your offers…</p>
+}
+else if (Offers is { Count: 0 })
+{
+    <p>You haven't made any offers yet. <a href="/">Browse listings</a>.</p>
+}
+else if (Offers is not null)
+{
+    <h2 class="h6 text-muted">Waiting for the seller (@Pending.Count)</h2>
+    @if (Pending.Count == 0)
+    {
+        <p class="small text-muted">No open offers.</p>
+    }
+    <div class="list-group mb-4">
+        @foreach (var offer in Pending)
+        {
+            <div class="list-group-item d-flex flex-wrap gap-2 align-items-center" @key="offer.Id">
+                <div class="me-auto">
+                    <a href="listings/@offer.ListingId" class="fw-semibold">@offer.ListingTitle</a>
+                    <div class="small text-muted">You offered @Display.Kr(offer.Amount) on @Display.Date(offer.CreatedDate)</div>
+                </div>
+                @if (confirmWithdrawId == offer.Id)
+                {
+                    <button class="btn btn-sm btn-danger" disabled="@busy" @onclick="() => WithdrawAsync(offer)">Yes, withdraw</button>
+                    <button class="btn btn-sm btn-link" @onclick="() => confirmWithdrawId = null">Cancel</button>
+                }
+                else
+                {
+                    <button class="btn btn-sm btn-outline-danger" @onclick="() => confirmWithdrawId = offer.Id">Withdraw</button>
+                }
+            </div>
+        }
+    </div>
+
+    <h2 class="h6 text-muted">History</h2>
+    <div class="list-group">
+        @foreach (var offer in History)
+        {
+            <div class="list-group-item d-flex flex-wrap gap-2 align-items-center" @key="offer.Id">
+                <div class="me-auto">
+                    <a href="listings/@offer.ListingId">@offer.ListingTitle</a>
+                    <div class="small text-muted">@Display.Kr(offer.Amount) · @Display.Date(offer.CreatedDate)</div>
+                </div>
+                <span class="badge @offer.Status.BadgeClass()">@offer.Status.ToText()</span>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [PersistentState] public List<OfferDto>? Offers { get; set; }
+
+    private int? confirmWithdrawId;
+    private bool busy;
+    private string? message;
+    private ApiError? error;
+
+    private List<OfferDto> Pending => Offers?.Where(o => o.Status == OfferStatus.Pending).ToList() ?? [];
+    private List<OfferDto> History => Offers?.Where(o => o.Status != OfferStatus.Pending).ToList() ?? [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Offers is null)
+            await LoadAsync();
+    }
+    private async Task LoadAsync()
+    {
+        var result = await Api.GetMyOffersAsync();
+        Offers = result.Value;
+        error = result.Error;
+    }
+    private async Task WithdrawAsync(OfferDto offer)
+    {
+        busy = true;
+        message = null;
+        error = null;
+
+        var result = await Api.WithdrawOfferAsync(offer.Id);
+        if (result.IsSuccess)
+        {
+            message = $"Your offer on \"{offer.ListingTitle}\" was withdrawn.";
+            await LoadAsync();
+        }
+        else
+        {
+            error = result.Error;
+        }
+
+        confirmWithdrawId = null;
+        busy = false;
+    }
+}

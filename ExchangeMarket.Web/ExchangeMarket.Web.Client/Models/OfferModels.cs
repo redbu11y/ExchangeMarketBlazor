@@ -3,7 +3,7 @@
 namespace ExchangeMarket.Web.Client.Models;
 
 public record OfferDto( 
-    int Id, int ListingId, string Listingtitle, string BuyerId, string BuyerName, int Amount, OfferStatus Status, DateTime CreatedDate);
+    int Id, int ListingId, string ListingTitle, string BuyerId, string BuyerName, int Amount, OfferStatus Status, DateTime CreatedDate);
 
 
 public class CreateOfferDto

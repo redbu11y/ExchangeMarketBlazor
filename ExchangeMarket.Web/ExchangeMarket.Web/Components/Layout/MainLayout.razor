@@ -1,6 +1,43 @@
 ﻿@inherits LayoutComponentBase
 
-@Body
+<header class="border-bottom bg-white mb-4">
+    <nav class="container d-flex flex-wrap align-items-center gap-3 py-2">
+        <a href="/" class="fw-bold fs-5 text-decoration-none text-dark me-3">ExchangeMarket</a>
+
+        <NavLink class="nav-link" href="" Match="NavLinkMatch.All">Listings</NavLink>
+        <NavLink class="nav-link" href="statistics">Statistics</NavLink>
+
+        <AuthorizeView>
+            <Authorized>
+                <NavLink class="nav-link" href="my/listings">My listings</NavLink>
+                <NavLink class="nav-link" href="my/offers">My offers</NavLink>
+                <NavLink class="nav-link" href="favorites">Favourites</NavLink>
+                <AuthorizeView Roles="Admin" Context="adminContext">
+                    <NavLink class="nav-link" href="admin/categories">Categories</NavLink>
+                </AuthorizeView>
+
+                <div class="ms-auto d-flex align-items-center gap-2">
+                    <a href="listings/new" class="btn btn-primary btn-sm">+ Sell</a>
+                    <span class="small text-muted">@context.User.Identity?.Name</span>
+                    <form action="account/logout" method="post" class="m-0">
+                        <AntiforgeryToken />
+                        <button type="submit" class="btn btn-link btn-sm">Log out</button>
+                    </form>
+                </div>
+            </Authorized>
+            <NotAuthorized>
+                <div class="ms-auto d-flex gap-2">
+                    <a href="account/login" class="btn btn-outline-primary btn-sm">Log in</a>
+                    <a href="account/register" class="btn btn-primary btn-sm">Register</a>
+                </div>
+            </NotAuthorized>
+        </AuthorizeView>
+    </nav>
+</header>
+
+<main class="container pb-5">
+    @Body
+</main>
 
 <div id="blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.

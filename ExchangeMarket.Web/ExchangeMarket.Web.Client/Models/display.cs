@@ -30,6 +30,29 @@ public static class Display
         _ => status.ToString()
     };
     
+    public static string ToText(this OfferStatus status) => status switch
+    {
+        OfferStatus.Pending => "Waiting for answer",
+        OfferStatus.Accepted => "Accepted",
+        OfferStatus.Rejected => "Declined",
+        OfferStatus.Withdrawn => "Withdrawn",
+        _ => status.ToString()
+    };
+
+    public static string BadgeClass(this OfferStatus status) => status switch
+    {
+        OfferStatus.Pending => "text-bg-warning",
+        OfferStatus.Accepted => "text-bg-success",
+        OfferStatus.Rejected => "text-bg-danger",
+        _ => "text-bg-secondary"
+    };
+
+    public static string BadgeClass(this ListingStatus status) => status switch
+    {
+        ListingStatus.Active => "text-bg-success",
+        ListingStatus.Sold => "text-bg-primary",
+        _ => "text-bg-secondary"
+    };
     
     
 }

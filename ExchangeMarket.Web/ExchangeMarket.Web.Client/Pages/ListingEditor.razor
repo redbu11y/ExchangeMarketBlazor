@@ -1,0 +1,225 @@
+﻿@page "/listings/new"
+@page "/listings/{Id:int}/edit"
+@rendermode InteractiveAuto
+@attribute [Authorize]
+@inject IMarketApi Api
+@inject NavigationManager Nav
+
+<PageTitle>@(IsEdit ? "Edit listing" : "Sell something") · ExchangeMarket</PageTitle>
+
+<h1 class="h3 mb-3">@(IsEdit ? "Edit listing" : "Sell something")</h1>
+
+@if (Categories is null)
+{
+    @if (error is null) { <p class="text-muted">Loading…</p> }
+    else { <ErrorAlert Error="error" /> }
+}
+else if (IsEdit && Existing is null)
+{
+    <ErrorAlert Error="error" />
+}
+else if (IsEdit && Existing!.Status != ListingStatus.Active)
+{
+    <div class="alert alert-secondary">
+        This listing is @Existing.Status.ToText().ToLower() and can no longer be edited.
+        <a href="listings/@Existing.Id">View listing</a>
+    </div>
+}
+else
+{
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <EditForm Model="model" OnValidSubmit="SaveAsync">
+                <DataAnnotationsValidator />
+
+                <div class="mb-3">
+                    <label class="form-label" for="title">Title</label>
+                    <InputText id="title" @bind-Value="model.Title" class="form-control" placeholder="What are you selling?" />
+                    <ValidationMessage For="() => model.Title" />
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-6">
+                        <label class="form-label" for="category">Category</label>
+                        <InputSelect id="category" @bind-Value="model.CategoryId" @bind-Value:after="UpdateSuggestionAsync" class="form-select">
+                            <option value="0">Choose a category…</option>
+                            @foreach (var c in Categories)
+                            {
+                                <option value="@c.Id">@c.Name</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="() => model.CategoryId" />
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label" for="condition">Condition</label>
+                        <InputSelect id="condition" @bind-Value="model.Condition" @bind-Value:after="UpdateSuggestionAsync" class="form-select">
+                            <option value="">Choose condition…</option>
+                            @foreach (var c in Enum.GetValues<Condition>())
+                            {
+                                <option value="@c">@c.ToText()</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="() => model.Condition" />
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label" for="price">Price</label>
+                    <div class="input-group">
+                        <InputNumber id="price" @bind-Value="model.Price" class="form-control" min="1" />
+                        <span class="input-group-text">kr</span>
+                    </div>
+                    <ValidationMessage For="() => model.Price" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label" for="description">Description</label>
+                    <InputTextArea id="description" @bind-Value="model.Description" class="form-control" rows="5"
+                                   placeholder="Size, age, flaws, pick-up details…" />
+                    <ValidationMessage For="() => model.Description" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label" for="image">Image URL <span class="text-muted small">(optional)</span></label>
+                    <InputText id="image" @bind-Value="model.ImageUrl" class="form-control" placeholder="https://…" />
+                    <ValidationMessage For="() => model.ImageUrl" />
+                </div>
+
+                <ErrorAlert Error="error" />
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary" disabled="@saving">
+                        @(saving ? "Saving…" : IsEdit ? "Save changes" : "Publish listing")
+                    </button>
+                    <a href="@(IsEdit ? $"listings/{Id}" : "my/listings")" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </EditForm>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card">
+                <div class="card-body">
+                    <h2 class="h6">Price help</h2>
+
+                    @if (model.CategoryId == 0 || model.Condition is null)
+                    {
+                        <p class="small text-muted mb-0">Choose a category and condition to see what similar items sell for.</p>
+                    }
+                    else if (loadingSuggestion)
+                    {
+                        <p class="small text-muted mb-0">Checking recent sales…</p>
+                    }
+                    else if (suggestion is { HasEnoughData: true, SuggestedPrice: int suggested })
+                    {
+                        <p class="small mb-1">
+                            Similar items in <strong>@model.Condition.Value.ToText().ToLower()</strong> condition
+                            in @suggestion.CategoryName typically sell for
+                        </p>
+                        <div class="fs-3 fw-bold">@Display.Kr(suggested)</div>
+                        <p class="small text-muted">Based on @suggestion.SalesCount completed sales.</p>
+
+                        @if (model.Price > 0)
+                        {
+                            <p class="small">@CompareToSuggestion(suggested)</p>
+                        }
+
+                        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => model.Price = suggested">
+                            Use this price
+                        </button>
+                    }
+                    else if (suggestion is not null)
+                    {
+                        <p class="small text-muted mb-0">@suggestion.Message</p>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int? Id { get; set; }
+    
+    [PersistentState] public List<CategoryDto>? Categories { get; set; }
+    [PersistentState] public ListingDetailDto? Existing { get; set; }
+
+    private ListingRequestDto model = new();
+    private PriceSuggestionDto? suggestion;
+    private bool loadingSuggestion, saving;
+    private ApiError? error;
+
+    private bool IsEdit => Id is not null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Categories is null)
+        {
+            var result = await Api.GetCategoriesAsync();
+            Categories = result.Value;
+            error = result.Error;
+        }
+
+        if (IsEdit && Existing is null)
+        {
+            var result = await Api.GetListingAsync(Id!.Value);
+            Existing = result.Value;
+            error ??= result.Error;
+        }
+
+        if (Existing is not null)
+        {
+            model = new ListingRequestDto
+            {
+                Title = Existing.Title,
+                Description = Existing.Description,
+                Price = Existing.Price,
+                Condition = Existing.Condition,
+                ImageUrl = Existing.ImageUrl,
+                CategoryId = Existing.CategoryId
+            };
+        }
+        
+        if (RendererInfo.IsInteractive)
+            await UpdateSuggestionAsync();
+    }
+
+    private async Task UpdateSuggestionAsync()
+    {
+        suggestion = null;
+        if (model.CategoryId == 0 || model.Condition is null)
+            return;
+
+        loadingSuggestion = true;
+        var result = await Api.GetPriceSuggestionAsync(model.CategoryId, model.Condition.Value);
+        suggestion = result.Value;
+        loadingSuggestion = false;
+    }
+
+    private string CompareToSuggestion(int suggested)
+    {
+        var difference = (model.Price - suggested) * 100.0 / suggested;
+        return difference switch
+        {
+            > 20 => $"Your price is {difference:0} % above what similar items sell for.",
+            < -20 => $"Your price is {-difference:0} % below what similar items sell for.",
+            _ => "Your price is fair."
+        };
+    }
+
+    private async Task SaveAsync()
+    {
+        saving = true;
+        error = null;
+
+        var result = IsEdit
+            ? await Api.UpdateListingAsync(Id!.Value, model)
+            : await Api.CreateListingAsync(model);
+
+        saving = false;
+
+        if (result.IsSuccess)
+            Nav.NavigateTo($"/listings/{result.Value!.Id}");
+        else
+            error = result.Error;
+    }
+}
