@@ -13,9 +13,18 @@ public interface IMarketApi
     //Listing
     Task<ApiResult<List<ListingSummaryDto>>> SearchListingsAsync(ListingQueryDto  query);
     Task<ApiResult<ListingDetailDto>> GetListingAsync(int id);
+    Task<ApiResult<List<ListingSummaryDto>>> GetMyListingsAsync();
+    Task<ApiResult<ListingDetailDto>> CreateListingAsync(ListingRequestDto listing);
+    Task<ApiResult<ListingDetailDto>> UpdateListingAsync(int id, ListingRequestDto listing);
+    Task<ApiResult> RemoveListingAsync(int id);
     
     //Offers
     Task<ApiResult<OfferDto>> PlaceOfferAsync(int listingId, int amount);
+    Task<ApiResult<List<OfferDto>>> GetOffersForListingAsync(int listingId);
+    Task<ApiResult<List<OfferDto>>> GetMyOffersAsync();
+    Task<ApiResult<OfferDto>> AcceptOfferAsync(int offerId);
+    Task<ApiResult<OfferDto>> RejectOfferAsync(int offerId);
+    Task<ApiResult<OfferDto>> WithdrawOfferAsync(int offerId);
     
     //Favorites
     Task<ApiResult<List<ListingSummaryDto>>> GetFavoritesAsync();
@@ -24,4 +33,5 @@ public interface IMarketApi
     
     //analytic
     Task<ApiResult<PriceHistoryDto>> GetPriceHistoryAsync(int listingId);
+    Task<ApiResult<PriceSuggestionDto>> GetPriceSuggestionAsync(int categoryId, Condition condition);
 }

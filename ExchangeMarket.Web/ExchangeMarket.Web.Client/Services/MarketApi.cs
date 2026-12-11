@@ -30,9 +30,36 @@ public class MarketApi (HttpClient http, IApiTokenProvider tokens) : IMarketApi
     public Task<ApiResult<ListingDetailDto>> GetListingAsync(int id) =>
         SendAsync<ListingDetailDto>(Get($"api/listings/{id}"));
     
+    public Task<ApiResult<List<ListingSummaryDto>>> GetMyListingsAsync() =>
+        SendAsync<List<ListingSummaryDto>>(Get("api/listings/my"));
+
+    public Task<ApiResult<ListingDetailDto>> CreateListingAsync(ListingRequestDto listing) =>
+        SendAsync<ListingDetailDto>(Post("api/listings", listing));
+
+    public Task<ApiResult<ListingDetailDto>> UpdateListingAsync(int id, ListingRequestDto listing) =>
+        SendAsync<ListingDetailDto>(Put($"api/listings/{id}", listing));
+
+    public Task<ApiResult> RemoveListingAsync(int id) =>
+        SendCommandAsync(new HttpRequestMessage(HttpMethod.Delete, $"api/listings/{id}"));
+    
     //offer
     public Task<ApiResult<OfferDto>> PlaceOfferAsync(int listingId, int amount) =>
         SendAsync<OfferDto>(Post($"api/listings/{listingId}/offers", new CreateOfferDto { Amount = amount }));
+    
+    public Task<ApiResult<List<OfferDto>>> GetOffersForListingAsync(int listingId) =>
+        SendAsync<List<OfferDto>>(Get($"api/listings/{listingId}/offers"));
+
+    public Task<ApiResult<List<OfferDto>>> GetMyOffersAsync() =>
+        SendAsync<List<OfferDto>>(Get("api/offers/my"));
+
+    public Task<ApiResult<OfferDto>> AcceptOfferAsync(int offerId) =>
+        SendAsync<OfferDto>(Post($"api/offers/{offerId}/accept"));
+
+    public Task<ApiResult<OfferDto>> RejectOfferAsync(int offerId) =>
+        SendAsync<OfferDto>(Post($"api/offers/{offerId}/reject"));
+
+    public Task<ApiResult<OfferDto>> WithdrawOfferAsync(int offerId) =>
+        SendAsync<OfferDto>(Post($"api/offers/{offerId}/withdraw"));
     
     //Favorites
     public Task<ApiResult<List<ListingSummaryDto>>> GetFavoritesAsync() =>
@@ -47,6 +74,9 @@ public class MarketApi (HttpClient http, IApiTokenProvider tokens) : IMarketApi
     //analytics
     public Task<ApiResult<PriceHistoryDto>> GetPriceHistoryAsync(int listingId) =>
         SendAsync<PriceHistoryDto>(Get($"api/analytics/listings/{listingId}/price-history"));
+    
+    public Task<ApiResult<PriceSuggestionDto>> GetPriceSuggestionAsync(int categoryId, Condition condition) =>
+        SendAsync<PriceSuggestionDto>(Get($"api/analytics/price-suggestion?categoryId={categoryId}&condition={condition}"));
     
     
     private static HttpRequestMessage Get(string url) => new(HttpMethod.Get, url);
@@ -153,6 +183,9 @@ public class MarketApi (HttpClient http, IApiTokenProvider tokens) : IMarketApi
         return await http.SendAsync(request);
     }
     
-    
+    private static HttpRequestMessage Put(string url, object body) => new(HttpMethod.Put, url)
+    {
+        Content = JsonContent.Create(body, body.GetType(), options: Json)
+    };
     
 }
